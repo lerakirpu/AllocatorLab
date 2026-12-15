@@ -1,68 +1,74 @@
-name: Build and Release
+name: CI/CD
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
     tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
 
 jobs:
-  build-linux:
-    runs-on: ubuntu-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Build for Linux
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y g++ cmake make
-        cmake -B build -DCMAKE_BUILD_TYPE=Release
-        cmake --build build
-        ./build/bin/allocator_lab
-        cp build/bin/allocator_lab allocator_lab-linux
-        strip allocator_lab-linux
-        
-    - uses: actions/upload-artifact@v4
-      with:
-        name: linux-release
-        path: allocator_lab-linux
+      - uses: actions/checkout@v4
 
-  build-windows:
-    runs-on: windows-latest
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Build for Windows
-      run: |
-        cmake -B build
-        cmake --build build --config Release
-        .\build\bin\allocator_lab.exe
-        copy build\bin\allocator_lab.exe allocator_lab-windows.exe
-        
-    - uses: actions/upload-artifact@v4
-      with:
-        name: windows-release
-        path: allocator_lab-windows.exe
+      - name: Configure (Release)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
-  attach-to-release:
-    needs: [build-linux, build-windows]
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Run (Linux)
+        if: runner.os == 'Linux'
+        run: ./build/bin/allocator_lab
+
+      - name: Run (Windows)
+        if: runner.os == 'Windows'
+        run: .\build\bin\Release\allocator_lab.exe
+
+      - name: Package artifact (Linux)
+        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/')
+        run: |
+          mkdir -p dist
+          cp build/bin/allocator_lab dist/allocator_lab-linux
+
+      - name: Package artifact (Windows)
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/')
+        run: |
+          mkdir dist
+          copy build\bin\Release\allocator_lab.exe dist\allocator_lab-windows.exe
+
+      - name: Upload artifact
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: allocator_lab-${{ matrix.os }}
+          path: dist/*
+
+  release:
+    needs: build
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      
     steps:
-    - name: Download artifacts
-      uses: actions/download-artifact@v4
-      
-    - name: Create Release with Artifacts
-      uses: ncipollo/release-action@v1
-      with:
-        tag: ${{ github.ref_name }}
-        name: Release ${{ github.ref_name }}
-        draft: false
-        prerelease: false
-        generateReleaseNotes: true
-        artifacts: |
-          linux-release/allocator_lab-linux
-          windows-release/allocator_lab-windows.exe
-        token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/allocator_lab-ubuntu-latest/allocator_lab-linux
+            artifacts/allocator_lab-windows-latest/allocator_lab-windows.exe
