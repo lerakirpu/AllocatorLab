@@ -15,41 +15,34 @@ int main() {
     std::cout << PROJECT_NAME << " " << PROJECT_VERSION << "\n\n";
 
     try {
-        // 1) std::map<int,int>
         std::map<int, int> map1;
-        // 2) заполнение 10 элементами
         for (int i = 0; i < 10; ++i) map1[i] = factorial(i);
 
-        // 3) std::map с новым аллокатором, ограниченным 10 элементами
+        // std::map с новым аллокатором, ограниченным 10 элементами
         using MapAlloc = my_allocator<std::pair<const int, int>, 10>;
         std::map<int, int, std::less<int>, MapAlloc> map2;
-        // 4) заполнение 10 элементами
         for (int i = 0; i < 10; ++i) map2[i] = factorial(i);
+        std::cout << "Стандартный map:\n";
 
-        // 5) вывод всех значений
-        std::cout << "std::map со стандартным аллокатором:\n";
         for (const auto& [k, v] : map1) std::cout << k << " " << v << "\n";
-
-        std::cout << "\nstd::map с my_allocator<...,10>:\n";
+        std::cout << "\nСтандартный map с собственным аллокатором:\n";
         for (const auto& [k, v] : map2) std::cout << k << " " << v << "\n";
 
-        // 6) свой контейнер для int
+        // собственный контейнер для int
         my_container<int> cont1;
-        // 7) заполнение 10 элементами
         for (int i = 0; i < 10; ++i) cont1.push_back(i);
 
-        // 8) свой контейнер с новым аллокатором, ограниченным 10 элементами
+        // свой контейнер с новым аллокатором, ограниченным 10 элементами
         my_container<int, my_allocator<int, 10>> cont2;
-        // 9) заполнение 10 элементами
         for (int i = 0; i < 10; ++i) cont2.push_back(i);
 
-        // 10) вывод всех значений
-        std::cout << "\nmy_container со std::allocator:\n";
+        // вывод всех значений
+        std::cout << "\nКонтейнер со стандартный аллокатором:\n";
         bool first = true;
         for (int v : cont1) { if (!first) std::cout << " "; std::cout << v; first = false; }
         std::cout << "\n";
 
-        std::cout << "\nmy_container с my_allocator<int,10>:\n";
+        std::cout << "\nКонтейнер с собственным аллокатором:\n";
         first = true;
         for (int v : cont2) { if (!first) std::cout << " "; std::cout << v; first = false; }
         std::cout << "\n";

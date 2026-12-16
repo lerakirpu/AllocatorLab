@@ -74,7 +74,7 @@ public:
     private:
         Node* current_ = nullptr;
         friend class my_container;
-        friend class const_iterator;   // ← доступ к current_ для конвертации
+        friend class const_iterator;   
     };
 
     class const_iterator {
@@ -87,7 +87,7 @@ public:
 
         const_iterator() = default;
         explicit const_iterator(const Node* node) : current_(node) {}
-        const_iterator(const iterator& it) : current_(it.current_) {} // ok: friend
+        const_iterator(const iterator& it) : current_(it.current_) {} 
 
         reference operator*() const { return current_->data; }
         pointer operator->() const { return &current_->data; }
@@ -102,7 +102,7 @@ public:
         const Node* current_ = nullptr;
     };
 
-    // ---- Конструкторы ----
+    //Конструкторы 
     my_container() = default;
 
     explicit my_container(const Allocator& alloc) : allocator_(alloc) {}
@@ -165,7 +165,7 @@ public:
         size_ = 0;
     }
 
-    // ---- Наблюдатели ----
+    //  Наблюдатели 
     std::size_t size() const noexcept { return size_; }
     bool empty() const noexcept { return size_ == 0; }
 
@@ -176,7 +176,7 @@ public:
     const_iterator cbegin() const noexcept { return const_iterator(head_); }
     const_iterator cend()   const noexcept { return const_iterator(nullptr); }
 
-    // ---- Сравнение ----
+    // Сравнение 
     bool operator==(const my_container& other) const {
         if (size_ != other.size_) return false;
         auto a = begin(), b = other.begin();
@@ -188,4 +188,4 @@ public:
     bool operator!=(const my_container& other) const { return !(*this == other); }
 };
 
-#endif // MY_CONTAINER_H
+#endif 

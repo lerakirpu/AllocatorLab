@@ -10,23 +10,20 @@
 #include <algorithm>
 #include <mutex>
 
-// ============================================================================
-// Пул памяти: общий для всех ребиндов и копий аллокатора.
-// Хранит чанки сырой памяти и bitmap занятости блоков.
-// ============================================================================
+// Пул памяти: общий для всех ребиндов и копий аллокатора
+// Хранит чанки сырой памяти и bitmap занятости блоков
 class memory_pool {
 public:
     struct Chunk {
         std::byte* data = nullptr;   // сырая память
-        std::size_t block_size = 0;  // размер одного блока (sizeof(T))
+        std::size_t block_size = 0;  // размер одного блока 
         std::size_t block_count = 0; // число блоков в чанке
-        std::vector<bool> used;      // bitmap: true = блок занят
+        std::vector<bool> used;    
     };
 
     explicit memory_pool(std::size_t chunk_size) : chunk_size_(chunk_size) {}
 
     ~memory_pool() {
-        // Только освобождаем сырую память. Деструкторы объектов — обязанность контейнера.
         for (auto& c : chunks_) {
             ::operator delete(c.data);
         }
@@ -42,7 +39,7 @@ public:
         if (n == 0) return nullptr;
         if (n > max_blocks(block_size)) throw std::bad_alloc();
 
-        // 1) Ищем чанк с подходящим block_size и достаточным числом свободных блоков
+        // Ищем чанк с подходящим block_size и достаточным числом свободных блоков
         for (auto& c : chunks_) {
             if (c.block_size != block_size) continue;
             if (auto pos = find_free_run(c, n); pos != npos) {
@@ -51,7 +48,7 @@ public:
             }
         }
 
-        // 2) Не нашли — создаём новый чанк. Размер кратен chunk_size_, но не меньше n.
+        // Не нашли — создаём новый чанк. Размер кратен chunk_size_, но не меньше n.
         std::size_t count = std::max(chunk_size_, n);
         // Округляем вверх до кратного chunk_size_ (расширяемость «за раз»)
         if (count % chunk_size_ != 0) {
@@ -77,7 +74,7 @@ public:
         return back.data;
     }
 
-    // Освободить n блоков, начиная с p (поэлементное освобождение).
+    // Освободить n блоков начиная с p
     void deallocate(void* p, std::size_t n, std::size_t block_size) noexcept {
         if (!p || n == 0) return;
         std::lock_guard<std::mutex> lock(mtx_);
@@ -106,7 +103,7 @@ private:
         return std::numeric_limits<std::size_t>::max() / block_size;
     }
 
-    // Ищем непрерывный участок из n свободных блоков.
+    // Ищем непрерывный участок из n свободных блоков
     static std::size_t find_free_run(const Chunk& c, std::size_t n) {
         std::size_t run = 0;
         for (std::size_t i = 0; i < c.block_count; ++i) {
@@ -130,10 +127,6 @@ private:
     mutable std::mutex mtx_;
 };
 
-// ============================================================================
-// Аллокатор. Параметризуется типом T и количеством элементов за раз (ChunkSize).
-// Stateful: хранит shared_ptr на общий пул, который переживает rebind и копии.
-// ============================================================================
 template <typename T, std::size_t ChunkSize = 10>
 class my_allocator {
 public:
@@ -151,18 +144,18 @@ public:
         using other = my_allocator<U, ChunkSize>;
     };
 
-    // Конструктор по умолчанию — создаёт собственный пул.
+    // Конструктор по умолчанию — создаёт собственный пул
     my_allocator() : pool_(std::make_shared<memory_pool>(ChunkSize)) {}
 
-    // Конструктор с явным пулом (для ребиндов/копий).
+    // Конструктор с явным пулом 
     explicit my_allocator(std::shared_ptr<memory_pool> pool) noexcept
         : pool_(std::move(pool)) {}
 
-    // Копирование — разделяем пул.
+    // Копирование — разделяем пул
     my_allocator(const my_allocator&) noexcept = default;
     my_allocator& operator=(const my_allocator&) noexcept = default;
 
-    // Rebind-конструктор — разделяем тот же пул (ключевой момент!).
+    // Rebind-конструктор — разделяем тот же пул 
     template <typename U>
     my_allocator(const my_allocator<U, ChunkSize>& other) noexcept
         : pool_(other.pool()) {}
@@ -216,4 +209,4 @@ private:
     std::shared_ptr<memory_pool> pool_;
 };
 
-#endif // MY_ALLOCATOR_H
+#endif 
