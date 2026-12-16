@@ -32,7 +32,16 @@ jobs:
 
       - name: Run (Windows)
         if: runner.os == 'Windows'
-        run: .\build\bin\Release\allocator_lab.exe
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter "allocator_lab.exe" -Path build | Select-Object -First 1
+          if (-not $exe) {
+            Write-Error "allocator_lab.exe not found under build\"
+            Get-ChildItem -Recurse build | Select-Object FullName
+            exit 1
+          }
+          Write-Host "Found: $($exe.FullName)"
+          & $exe.FullName
 
       - name: Package artifact (Linux)
         if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/')
@@ -42,9 +51,15 @@ jobs:
 
       - name: Package artifact (Windows)
         if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
         run: |
-          mkdir dist
-          copy build\bin\Release\allocator_lab.exe dist\allocator_lab-windows.exe
+          $exe = Get-ChildItem -Recurse -Filter "allocator_lab.exe" -Path build | Select-Object -First 1
+          if (-not $exe) {
+            Write-Error "allocator_lab.exe not found under build\"
+            exit 1
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item $exe.FullName dist\allocator_lab-windows.exe
 
       - name: Upload artifact
         if: startsWith(github.ref, 'refs/tags/')
